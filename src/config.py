@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     
     # Model settings
     whisper_model: str = Field(default='whisper-1', env='WHISPER_MODEL')
-    gpt_model: str = Field(default='gpt-5', env='GPT_MODEL')
+    gpt_model: str = Field(default='gpt-5')
     gpt_temperature_analysis: float = Field(default=0.3, env='GPT_TEMP_ANALYSIS', ge=0, le=2)
     gpt_temperature_creative: float = Field(default=0.7, env='GPT_TEMP_CREATIVE', ge=0, le=2)
     
