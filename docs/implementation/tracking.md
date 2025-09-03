@@ -46,14 +46,18 @@ This document tracks the implementation progress of the City Council Meeting Art
 - [x] Add chunking support for files >25MB
 - [x] Implement cost estimation feature
 - [x] Add caching to avoid re-transcription
-- [ ] Test with downloaded audio files
-- [ ] Verify cost estimation
-- [ ] Test chunking for large files
+- [x] Test with downloaded audio files
+- [x] Verify cost estimation ($0.204 for 34 minutes)
+- [x] Test chunking for large files (46.7MB split into 4 chunks)
 
-#### Phase 4: Content Analysis (Testable)
-- [ ] Create Pydantic models
-- [ ] Implement content analyzer
-- [ ] Add `analyze` CLI command
+#### Phase 4: Content Analysis (Testable) ✓
+- [x] Create Pydantic models for analysis
+- [x] Implement content analyzer with GPT-5
+- [x] Add `analyze` CLI command
+- [x] Add structured output support
+- [x] Auto-detect meeting info from transcript
+- [x] Add importance scoring for key points
+- [x] Extract supporting quotes
 - [ ] Test with sample transcripts
 - [ ] Verify structured output works
 
