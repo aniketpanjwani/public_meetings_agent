@@ -6,11 +6,13 @@ from rich import print as rprint
 from pathlib import Path
 import sys
 import logging
+import json
 
 from . import __version__
 from .config import get_settings, setup_logging, validate_environment
 from .video_downloader import VideoDownloader
 from .transcriber import Transcriber
+from .content_analyzer import ContentAnalyzer
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -152,21 +154,83 @@ def transcribe(ctx, audio_file, output_format, estimate_cost, output_dir):
 
 @cli.command()
 @click.argument('transcript-file', type=click.Path(exists=True))
-@click.option('--points', '-p', type=int, default=5, 
-              help='Number of key points to extract')
-@click.option('--save-json', is_flag=True, help='Save analysis as JSON')
+@click.option('--points', '-p', type=int, default=None, 
+              help='Number of key points to extract (default: from config)')
+@click.option('--output-dir', '-o', type=click.Path(), default=None,
+              help='Output directory for analysis')
+@click.option('--no-save', is_flag=True, help='Do not save analysis to file')
 @click.pass_context
-def analyze(ctx, transcript_file, points, save_json):
+def analyze(ctx, transcript_file, points, output_dir, no_save):
     """Analyze a transcript for key points.
     
-    TRANSCRIPT_FILE: Path to transcript file to analyze
+    TRANSCRIPT_FILE: Path to transcript JSON file to analyze
     """
-    console.print(f"[bold blue]Analyzing transcript:[/bold blue] {transcript_file}")
+    settings = ctx.obj['settings']
+    transcript_path = Path(transcript_file)
+    
+    # Use default points from config if not specified
+    if points is None:
+        points = settings.default_key_points
+    
+    console.print(f"[bold blue]Analyzing transcript:[/bold blue] {transcript_path.name}")
     console.print(f"Extracting {points} key points")
     
-    # Placeholder for content analyzer implementation
-    console.print("[red]Content analyzer not yet implemented[/red]")
-    sys.exit(1)
+    try:
+        # Load transcript
+        if transcript_path.suffix == '.json':
+            with open(transcript_path, 'r') as f:
+                transcript_data = json.load(f)
+                transcript_text = transcript_data.get('text', '')
+                
+            if not transcript_text:
+                console.print("[red]Error: No transcript text found in JSON file[/red]")
+                sys.exit(1)
+                
+        else:
+            # Plain text file
+            with open(transcript_path, 'r') as f:
+                transcript_text = f.read()
+        
+        # Initialize analyzer
+        analyzer = ContentAnalyzer(settings.openai_api_key, settings.gpt_model)
+        
+        # Set output path
+        if output_dir:
+            output_path = Path(output_dir)
+        else:
+            # Save analysis next to transcript by default
+            output_path = transcript_path.parent
+        
+        # Analyze transcript
+        metadata = analyzer.analyze(
+            transcript_text,
+            num_points=points,
+            save_analysis=not no_save,
+            output_path=output_path
+        )
+        
+        # Display full analysis if not too many points
+        if points <= 10:
+            console.print(f"\n[bold]Full Analysis:[/bold]\n")
+            console.print(f"[yellow]{metadata.overall_summary}[/yellow]\n")
+            
+            for i, kp in enumerate(metadata.key_points, 1):
+                console.print(f"[bold cyan]{i}. {kp['topic']}[/bold cyan]")
+                console.print(f"   Importance: {kp['importance_score']:.2f}")
+                console.print(f"   {kp['summary']}")
+                if kp['quotes']:
+                    console.print("   [dim]Quotes:[/dim]")
+                    for quote in kp['quotes'][:2]:  # Show first 2 quotes
+                        console.print(f"   [dim]- \"{quote[:100]}...\"[/dim]" if len(quote) > 100 else f"   [dim]- \"{quote}\"[/dim]")
+                console.print()
+        
+    except FileNotFoundError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        sys.exit(1)
+    except Exception as e:
+        logger.exception("Unexpected error during analysis")
+        console.print(f"[red]Unexpected error: {e}[/red]")
+        sys.exit(1)
 
 
 @cli.command()

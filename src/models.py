@@ -65,6 +65,18 @@ class AnalysisResult(BaseModel):
     overall_summary: str
 
 
+class AnalysisMetadata(BaseModel):
+    """Metadata for a content analysis including tracking."""
+    meeting_title: str
+    meeting_date: str
+    key_points: List[dict]  # List of key point dictionaries
+    overall_summary: str
+    num_points: int
+    total_quotes: int
+    model: str
+    analyzed_at: datetime
+
+
 class Quote(BaseModel):
     """A quote with attribution."""
     text: str
