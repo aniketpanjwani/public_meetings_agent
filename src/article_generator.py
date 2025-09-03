@@ -163,6 +163,9 @@ class ArticleGenerator:
         Returns:
             ArticleMetadata with generation results
         """
+        # Ensure output directory exists
+        output_dir.mkdir(parents=True, exist_ok=True)
+        
         # Load analysis
         with open(analysis_path, 'r') as f:
             analysis = json.load(f)
