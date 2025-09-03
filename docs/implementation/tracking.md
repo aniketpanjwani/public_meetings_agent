@@ -39,9 +39,13 @@ This document tracks the implementation progress of the City Council Meeting Art
 - [x] Verify audio extraction works
 - [x] Change default to audio-only downloads
 
-#### Phase 3: Transcription (Testable)
-- [ ] Implement transcription module
-- [ ] Add `transcribe` CLI command  
+#### Phase 3: Transcription (Testable) ✓
+- [x] Implement transcription module
+- [x] Add `transcribe` CLI command  
+- [x] Integrate OpenAI Whisper API
+- [x] Add chunking support for files >25MB
+- [x] Implement cost estimation feature
+- [x] Add caching to avoid re-transcription
 - [ ] Test with downloaded audio files
 - [ ] Verify cost estimation
 - [ ] Test chunking for large files
