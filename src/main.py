@@ -13,6 +13,7 @@ from .config import get_settings, setup_logging, validate_environment
 from .video_downloader import VideoDownloader
 from .transcriber import Transcriber
 from .content_analyzer import ContentAnalyzer
+from .article_generator import ArticleGenerator
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -235,7 +236,7 @@ def analyze(ctx, transcript_file, points, output_dir, no_save):
 
 @cli.command()
 @click.argument('analysis-file', type=click.Path(exists=True))
-@click.option('--output-dir', '-o', type=click.Path(), default='output/articles',
+@click.option('--output-dir', '-o', type=click.Path(), default=None,
               help='Output directory for articles')
 @click.pass_context
 def generate(ctx, analysis_file, output_dir):
@@ -243,40 +244,167 @@ def generate(ctx, analysis_file, output_dir):
     
     ANALYSIS_FILE: Path to analysis JSON file
     """
-    console.print(f"[bold blue]Generating articles from:[/bold blue] {analysis_file}")
-    console.print(f"Output directory: {output_dir}")
+    settings = ctx.obj['settings']
+    analysis_path = Path(analysis_file)
     
-    # Placeholder for article generator implementation
-    console.print("[red]Article generator not yet implemented[/red]")
-    sys.exit(1)
+    console.print(f"[bold blue]Generating articles from:[/bold blue] {analysis_path.name}")
+    
+    # Set output directory
+    if output_dir:
+        output_path = Path(output_dir)
+    else:
+        # Default to articles subdirectory next to analysis
+        output_path = analysis_path.parent / 'articles'
+    
+    output_path.mkdir(parents=True, exist_ok=True)
+    console.print(f"Output directory: {output_path}")
+    
+    try:
+        # Initialize generator
+        generator = ArticleGenerator(settings.openai_api_key, settings.gpt_model)
+        
+        # Generate articles
+        metadata = generator.generate_articles(analysis_path, output_path)
+        
+        # Show cost estimate (rough approximation)
+        # GPT-5 pricing varies, using a rough estimate
+        estimated_cost = metadata.num_articles * 0.10  # Estimate $0.10 per article
+        console.print(f"\n[yellow]Estimated generation cost: ${estimated_cost:.2f}[/yellow]")
+        
+    except FileNotFoundError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        sys.exit(1)
+    except Exception as e:
+        logger.exception("Unexpected error during article generation")
+        console.print(f"[red]Unexpected error: {e}[/red]")
+        sys.exit(1)
 
 
 @cli.command()
 @click.argument('url')
 @click.option('--output-dir', '-o', type=click.Path(), default='output',
               help='Output directory for all files')
-@click.option('--points', '-p', type=int, default=5,
-              help='Number of key points to extract')
+@click.option('--points', '-p', type=int, default=None,
+              help='Number of key points to extract (default: from config)')
 @click.option('--skip-download', is_flag=True, help='Skip download, use existing file')
 @click.option('--transcript-only', is_flag=True, help='Stop after transcription')
 @click.option('--analyze-only', is_flag=True, help='Stop after analysis')
+@click.option('--video-id', type=str, default=None, help='Video ID for skip-download mode')
 @click.pass_context
-def process(ctx, url, output_dir, points, skip_download, transcript_only, analyze_only):
+def process(ctx, url, output_dir, points, skip_download, transcript_only, analyze_only, video_id):
     """Run the full pipeline: download, transcribe, analyze, and generate articles.
     
-    URL: YouTube video URL to process
+    URL: YouTube video URL to process (or placeholder if using --skip-download)
     """
-    console.print("[bold green]City Council Article Generator[/bold green]")
+    settings = ctx.obj['settings']
+    output_path = Path(output_dir)
+    
+    # Use default points from config if not specified
+    if points is None:
+        points = settings.default_key_points
+    
+    console.print("[bold green]City Council Article Generator - Full Pipeline[/bold green]")
     console.print(f"[bold blue]Processing video:[/bold blue] {url}")
-    console.print(f"Output directory: {output_dir}")
+    console.print(f"Output directory: {output_path}")
     console.print(f"Key points to extract: {points}")
     
-    if skip_download:
-        console.print("[yellow]Skipping download[/yellow]")
+    total_cost = 0.0
     
-    # Placeholder for full pipeline implementation
-    console.print("[red]Full pipeline not yet implemented[/red]")
-    sys.exit(1)
+    try:
+        # Step 1: Download video/audio
+        if not skip_download:
+            console.print("\n[bold cyan]Step 1: Downloading audio...[/bold cyan]")
+            downloader = VideoDownloader(output_path / 'videos', settings.max_video_quality)
+            metadata = downloader.download(url, audio_only=True)
+            video_id = metadata.video_id
+            audio_path = output_path / 'videos' / video_id / f"{metadata.title}.mp3"
+        else:
+            if not video_id:
+                console.print("[red]Error: --video-id required when using --skip-download[/red]")
+                sys.exit(1)
+            console.print(f"\n[bold cyan]Step 1: Skipping download, using video ID: {video_id}[/bold cyan]")
+            # Find audio file
+            video_dir = output_path / 'videos' / video_id
+            audio_files = list(video_dir.glob("*.mp3"))
+            if not audio_files:
+                console.print(f"[red]Error: No audio file found in {video_dir}[/red]")
+                sys.exit(1)
+            audio_path = audio_files[0]
+        
+        # Step 2: Transcribe audio
+        console.print("\n[bold cyan]Step 2: Transcribing audio...[/bold cyan]")
+        transcriber = Transcriber(settings.openai_api_key, settings.whisper_model)
+        transcript_metadata = transcriber.transcribe(audio_path)
+        transcript_path = audio_path.with_suffix('.transcript.json')
+        total_cost += transcript_metadata.cost
+        
+        if transcript_only:
+            console.print(f"\n[green]Pipeline stopped after transcription as requested[/green]")
+            console.print(f"Total cost: ${total_cost:.3f}")
+            return
+        
+        # Step 3: Analyze transcript
+        console.print(f"\n[bold cyan]Step 3: Analyzing transcript for {points} key points...[/bold cyan]")
+        analyzer = ContentAnalyzer(settings.openai_api_key, settings.gpt_model)
+        
+        # Load transcript text
+        with open(transcript_path, 'r') as f:
+            transcript_data = json.load(f)
+        
+        analysis_metadata = analyzer.analyze(
+            transcript_data['text'],
+            num_points=points,
+            save_analysis=True,
+            output_path=transcript_path.parent
+        )
+        
+        # Find the analysis file
+        analysis_files = list(transcript_path.parent.glob("analysis_*.json"))
+        if not analysis_files:
+            console.print("[red]Error: Analysis file not found[/red]")
+            sys.exit(1)
+        analysis_path = sorted(analysis_files)[-1]  # Get most recent
+        
+        # Estimate analysis cost (rough approximation)
+        analysis_cost = 0.05 * points  # Estimate $0.05 per key point
+        total_cost += analysis_cost
+        
+        if analyze_only:
+            console.print(f"\n[green]Pipeline stopped after analysis as requested[/green]")
+            console.print(f"Total cost: ${total_cost:.3f}")
+            return
+        
+        # Step 4: Generate articles
+        console.print(f"\n[bold cyan]Step 4: Generating {analysis_metadata.num_points} articles...[/bold cyan]")
+        generator = ArticleGenerator(settings.openai_api_key, settings.gpt_model)
+        
+        articles_dir = transcript_path.parent / 'articles'
+        articles_metadata = generator.generate_articles(analysis_path, articles_dir)
+        
+        # Estimate article generation cost
+        article_cost = 0.10 * articles_metadata.num_articles  # Estimate $0.10 per article
+        total_cost += article_cost
+        
+        # Final summary
+        console.print("\n" + "="*60)
+        console.print("[bold green]Pipeline Complete![/bold green]")
+        console.print(f"\n[bold]Summary:[/bold]")
+        console.print(f"Video ID: {video_id}")
+        console.print(f"Transcript: {transcript_metadata.total_words:,} words")
+        console.print(f"Key points: {analysis_metadata.num_points}")
+        console.print(f"Articles: {articles_metadata.num_articles} ({articles_metadata.total_words:,} total words)")
+        console.print(f"\n[bold]Output locations:[/bold]")
+        console.print(f"Audio: {audio_path}")
+        console.print(f"Transcript: {transcript_path}")
+        console.print(f"Analysis: {analysis_path}")
+        console.print(f"Articles: {articles_dir}")
+        console.print(f"\n[bold yellow]Total estimated cost: ${total_cost:.3f}[/bold yellow]")
+        
+    except Exception as e:
+        logger.exception("Error in pipeline")
+        console.print(f"\n[red]Pipeline error: {e}[/red]")
+        console.print(f"Progress saved. You can resume from where it stopped.")
+        sys.exit(1)
 
 
 def main():

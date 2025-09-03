@@ -93,3 +93,19 @@ class Article(BaseModel):
     tags: List[str]
     generated_at: datetime
     word_count: int
+    article_number: int
+    key_point_topic: str
+    importance_score: float
+
+
+class ArticleMetadata(BaseModel):
+    """Metadata for article generation batch."""
+    meeting_title: str
+    meeting_date: str
+    num_articles: int
+    total_words: int
+    avg_words_per_article: int
+    articles: List[dict]  # List of article summaries
+    generated_at: datetime
+    model: str
+    source_analysis: str
