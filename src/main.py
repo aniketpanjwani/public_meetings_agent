@@ -10,6 +10,7 @@ import logging
 from . import __version__
 from .config import get_settings, setup_logging, validate_environment
 from .video_downloader import VideoDownloader
+from .transcriber import Transcriber
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -85,20 +86,68 @@ def download(ctx, url, output_dir, video):
 @cli.command()
 @click.argument('audio-file', type=click.Path(exists=True))
 @click.option('--output-format', type=click.Choice(['text', 'json']), 
-              default='text', help='Output format for transcript')
-@click.option('--estimate-cost', is_flag=True, help='Show cost estimate before transcribing')
+              default='json', help='Output format for transcript')
+@click.option('--estimate-cost', is_flag=True, help='Only show cost estimate without transcribing')
+@click.option('--output-dir', '-o', type=click.Path(), default=None,
+              help='Output directory for transcript')
 @click.pass_context
-def transcribe(ctx, audio_file, output_format, estimate_cost):
+def transcribe(ctx, audio_file, output_format, estimate_cost, output_dir):
     """Transcribe an audio file to text.
     
     AUDIO_FILE: Path to audio file to transcribe
     """
-    console.print(f"[bold blue]Transcribing audio file:[/bold blue] {audio_file}")
-    console.print(f"Output format: {output_format}")
+    settings = ctx.obj['settings']
+    audio_path = Path(audio_file)
     
-    # Placeholder for transcriber implementation
-    console.print("[red]Transcriber not yet implemented[/red]")
-    sys.exit(1)
+    console.print(f"[bold blue]Processing audio file:[/bold blue] {audio_path.name}")
+    
+    try:
+        # Initialize transcriber
+        transcriber = Transcriber(settings.openai_api_key, settings.whisper_model)
+        
+        # If only estimating cost
+        if estimate_cost:
+            from pydub import AudioSegment
+            audio = AudioSegment.from_file(str(audio_path))
+            duration = len(audio) / 1000.0  # Convert to seconds
+            cost = transcriber.estimate_cost(duration)
+            
+            console.print(f"Duration: {duration / 60:.1f} minutes")
+            console.print(f"[bold]Estimated cost: ${cost:.3f}[/bold]")
+            return
+        
+        # Transcribe the audio
+        metadata = transcriber.transcribe(audio_path)
+        
+        # Handle output
+        if output_format == 'text':
+            # Save as plain text
+            output_path = audio_path.with_suffix('.txt')
+            if output_dir:
+                output_path = Path(output_dir) / output_path.name
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                
+            with open(output_path, 'w') as f:
+                f.write(metadata.text)
+            console.print(f"[green]✓[/green] Plain text saved: {output_path}")
+        else:
+            # JSON format is already saved by transcriber
+            console.print(f"[green]✓[/green] JSON transcript saved with audio file")
+            
+        # Show summary
+        console.print(f"\n[bold green]Transcription Summary:[/bold green]")
+        console.print(f"Total words: {metadata.total_words:,}")
+        console.print(f"Duration: {metadata.duration / 60:.1f} minutes")
+        console.print(f"Chunks processed: {metadata.chunks}")
+        console.print(f"Cost: ${metadata.cost:.3f}")
+        
+    except FileNotFoundError as e:
+        console.print(f"[red]Error: {e}[/red]")
+        sys.exit(1)
+    except Exception as e:
+        logger.exception("Unexpected error during transcription")
+        console.print(f"[red]Unexpected error: {e}[/red]")
+        sys.exit(1)
 
 
 @cli.command()

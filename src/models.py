@@ -33,6 +33,19 @@ class Transcript(BaseModel):
     language: str
 
 
+class TranscriptMetadata(BaseModel):
+    """Metadata for a transcript including cost tracking."""
+    text: str
+    segments: List[dict]  # List of segment dictionaries
+    duration: float
+    language: str
+    audio_file: str
+    model: str
+    chunks: int
+    total_words: int
+    cost: float
+
+
 class KeyPoint(BaseModel):
     """A key discussion point from the meeting."""
     topic: str

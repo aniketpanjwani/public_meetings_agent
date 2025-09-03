@@ -16,26 +16,28 @@ This document tracks the implementation progress of the City Council Meeting Art
 
 ### Pending Tasks 📋
 
-#### Phase 1: Foundation & Setup
+#### Phase 1: Foundation & Setup ✓
 - [x] Create requirements.txt with latest package versions
 - [x] Create .gitignore file
 - [x] Create .env.example file
-- [ ] Create virtual environment with UV (manual step)
-- [ ] Install core dependencies (manual step)
-- [ ] Configure environment variables (manual step)
+- [x] Create virtual environment with UV (manual step)
+- [x] Install core dependencies (manual step) 
+- [x] Configure environment variables (manual step)
 - [x] Create project structure
 - [x] Implement basic CLI with Click
 - [x] Create configuration module with validation
-- [ ] Verify setup with --version and --help commands
+- [x] Verify setup with --version and --help commands
+- [x] Fix pydantic-settings dependency issue
 
-#### Phase 2: Video Downloader (Testable)
+#### Phase 2: Video Downloader (Testable) ✓
 - [x] Implement video downloader module with yt-dlp
 - [x] Add `download` CLI command
 - [x] Integrate progress display with Rich
 - [x] Add metadata saving and caching
 - [x] Implement audio extraction
-- [ ] Test with real YouTube URLs
-- [ ] Verify audio extraction works
+- [x] Test with real YouTube URLs
+- [x] Verify audio extraction works
+- [x] Change default to audio-only downloads
 
 #### Phase 3: Transcription (Testable)
 - [ ] Implement transcription module
