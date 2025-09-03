@@ -21,7 +21,7 @@ console = Console()
 
 # Whisper API has a 25MB file size limit
 MAX_FILE_SIZE = 25 * 1024 * 1024  # 25MB in bytes
-CHUNK_DURATION_MS = 10 * 60 * 1000  # 10 minutes in milliseconds
+CHUNK_DURATION_MS = 5 * 60 * 1000  # 5 minutes in milliseconds
 
 
 class TranscriptSegment(BaseModel):
