@@ -61,17 +61,25 @@ This document tracks the implementation progress of the City Council Meeting Art
 - [ ] Test with sample transcripts
 - [ ] Verify structured output works
 
-#### Phase 5: Article Generation (Testable)
-- [ ] Implement article generator
-- [ ] Add `generate` CLI command
+#### Phase 5: Article Generation (Testable) ✓
+- [x] Implement article generator with GPT-5
+- [x] Add `generate` CLI command
+- [x] Create NYT-style journalism prompts
+- [x] Generate 250-500 word articles
+- [x] Natural quote integration
+- [x] Markdown output format
+- [x] Article numbering and metadata
 - [ ] Test article quality
 - [ ] Verify 250-500 word length
 
-#### Phase 6: Full Pipeline
-- [ ] Implement `process` command
-- [ ] Add resume capability
-- [ ] Test end-to-end workflow
-- [ ] Add cost tracking
+#### Phase 6: Full Pipeline ✓
+- [x] Implement `process` command
+- [x] Add resume capability with skip options
+- [x] Integrate all modules in sequence
+- [x] Add comprehensive cost tracking
+- [x] Error handling and progress reporting
+- [x] Support for partial completion
+- [ ] Test end-to-end workflow with new video
 
 #### Phase 7: Testing & Polish
 - [ ] Write unit tests for each module
